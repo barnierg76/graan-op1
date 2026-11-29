@@ -1,0 +1,83 @@
+{
+  "about": "Graan for the OP-1 Field: BARNIR's granular micro-looper as one effect in the unit's own lists of effects (open-field, levels 7, 8 and 10). One of eleven algorithms in one of four variations, with a low-pass filter and a plate reverb behind it, in time with the unit's tempo. The four knobs are density, contour, linger and mix; the knobs' clicks pick the algorithm and its variation and switch the filter and the space, and shift and a turn sets the time, the filter and the space. It changes no place of the firmware and needs the base. build.py builds it.",
+  "name": "graan",
+  "version": 4,
+  "interface": 1,
+  "build": "barnir_graan",
+  "sources": [
+    "barnir/graan/graan.cpp",
+    "barnir/graan/graan_page.cpp",
+    "barnir/graan/graan_card.s"
+  ],
+  "works_with": [],
+  "serves": [],
+  "exports": [],
+  "pictures": [],
+  "card": {
+    "level": 10,
+    "frame": "graan_frame",
+    "pick": null,
+    "pictures": false,
+    "input": "graan_input",
+    "asks": [
+      {
+        "kind": "effect",
+        "name": "graan",
+        "rides": "delay",
+        "mono": false,
+        "tails": false,
+        "cycles": 84000,
+        "state_bytes": 1172992,
+        "state_align": 32,
+        "process": "graan_process",
+        "reset": null,
+        "shown": "graan_shown",
+        "params": [
+          {
+            "name": "density",
+            "low": 0,
+            "high": 100,
+            "start": 50
+          },
+          {
+            "name": "contour",
+            "low": 0,
+            "high": 100,
+            "start": 50
+          },
+          {
+            "name": "linger",
+            "low": 0,
+            "high": 100,
+            "start": 50
+          },
+          {
+            "name": "mix",
+            "low": 0,
+            "high": 100,
+            "start": 60
+          }
+        ]
+      },
+      {
+        "kind": "keeps",
+        "name": "graan",
+        "changed": "graan_changed",
+        "keys": [
+          {
+            "name": "graan_set",
+            "files": [
+              "synth",
+              "drum",
+              "master"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "marks": [],
+  "named": true,
+  "sum": true,
+  "path": null
+}
