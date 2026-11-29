@@ -76,7 +76,7 @@ A new sound starts on `mist` a, at an eighth note, with the filter and the space
 
 **Version 4.** What has and has not run on a unit:
 
-- Versions 2 and 3 ran on one unit, the author's: the page, its clicks and turns and the kept settings worked. Version 2 was too heavy with the space on; version 3 is lighter and switches softly, and stayed inside its time on that unit ([Cost](#cost)).
+- Versions 2 and 3 ran on one unit, the author's: the page, its clicks and turns and the kept settings worked. Version 2 was too heavy with the space on; version 3 is lighter and switches softly, and ran at about the time it declares, at moments over it ([Cost](#cost)).
 - Version 4 is version 3 with the names of the algorithms and knobs as the plug-in shows them. The sound code is the same.
 - **Version 4 builds and passes its tests on a computer and has not run on a unit yet.**
 
@@ -104,7 +104,7 @@ The base lets an effect declare at most 84,000 processor cycles a block of 64 fr
 | shuffle, gate, climb | about 22,000 |
 | taps, bend | 47,000 to 57,000 |
 
-With version 2 on a unit, an algorithm alone took 36,000 to 71,000 cycles (the 71,000 is probably `mist`), and with the filter and the space on 107,000 to 146,000: over what the pack declares. In version 3 the space runs at half the sample rate. On a unit version 3 took about 30,000 cycles in one setting and 66,000 to 68,000 in another, with single blocks up to 83,000, and was not switched off; which algorithm and whether the space was on was not logged. The line to look for in the unit's log is `effect: 'graan' this period:`. With room to spare, `GRAAN_VOICES` in `src/graan.h` can go up and `mist` gets fuller.
+With version 2 on a unit, an algorithm alone took 36,000 to 71,000 cycles (the 71,000 is probably `mist`), and with the filter and the space on 107,000 to 146,000: over what the pack declares. In version 3 the space runs at half the sample rate. On a unit version 3 took 30,000 to 68,000 cycles in a first session and, in a longer one, about 82,000 on average for most of the time and 99,000 at most, with single blocks up to 117,000; it was not switched off. Which algorithm and whether the filter and the space were on was not logged. So it runs at about what the pack declares, and its heaviest settings go over it: if the sound clicks or drops out, switch the space off. The line to look for in the unit's log is `effect: 'graan' this period:`. With room to spare, `GRAAN_VOICES` in `src/graan.h` can go up and `mist` gets fuller.
 
 Nothing switches at once: another algorithm or variation fades the engine out, changes it, and fades it in; the filter and the space fade in and out. `python tests/clicks.py` measures the sharpest bend in the output around each change against what the algorithm makes by itself: picking another algorithm, the filter and the mix all come out at about 1. Switching the space reads 2 to 10. That is probably the reverb's own texture arriving (it is drawn out from half the sample rate) rather than a jump, but it has not been checked by ear.
 
