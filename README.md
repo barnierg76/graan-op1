@@ -35,7 +35,7 @@ This pack is that engine written again for the OP-1 Field. You do not need the p
 - **An OP-1 Field** (not the original OP-1) on **OS 1.7.3**.
 - **open-field on that unit**, base 49 or later: the start screen says `1.7.3 - open-field 0.31` or a higher number. open-field's [install page](https://lap0573.github.io/open-field/) puts it on, and its [guide](https://github.com/LaP0573/open-field/blob/main/docs/guide.md) says what that asks of you and what can go wrong. Read it first: installing open-field is the risky part, and it is your decision.
 - **A computer and a USB cable**, to copy one file. Windows, a Mac or Linux.
-- **[`graan.pack`](graan.pack)** from this repository (press the download button on its page). It is 27 KB.
+- **[`graan.pack`](graan.pack)** from this repository (press the download button on its page). It is 30 KB.
 
 Nothing else. You do not have to build anything; the rest of this repository is the source the file was built from.
 
@@ -72,13 +72,15 @@ A new sound starts on `mist` a, at an eighth note, with the filter and the space
 
 **Give it something to work with.** The effect plays from what it has just captured, so play a few beats before you expect something back. Everything runs in time with the unit's tempo.
 
+**It keeps the tempo, not the place of the beat.** open-field tells an effect how long a beat is, not where it falls. The grid of `steps`, `gate`, `shuffle` and the others starts when the effect starts and then runs at the unit's tempo, so its steps need not fall on the beats of the tape.
+
 ## Status
 
-**Version 4.** What has and has not run on a unit:
+**Version 5.** What has and has not run on a unit:
 
-- Versions 2 and 3 ran on one unit, the author's: the page, its clicks and turns and the kept settings worked. Version 2 was too heavy with the space on; version 3 is lighter and switches softly, and ran at about the time it declares, at moments over it ([Cost](#cost)).
-- Version 4 is version 3 with the names of the algorithms and knobs as the plug-in shows them. The sound code is the same.
-- **Version 4 builds and passes its tests on a computer and has not run on a unit yet.**
+- Versions 2 to 5 ran on one unit, the author's: the page, its clicks and turns and the kept settings worked.
+- Version 2 was too heavy with the space on; version 3 is lighter and switches softly; version 4 shows the names of the algorithms and knobs as the plug-in has them.
+- Version 5 does the same work in less time ([Cost](#cost)): on that unit it took 63,000 to 75,000 cycles a block on average where version 3 took 82,000.
 
 ## How it differs from the plug-in
 
@@ -104,7 +106,9 @@ The base lets an effect declare at most 84,000 processor cycles a block of 64 fr
 | shuffle, gate, climb | about 22,000 |
 | taps, bend | 47,000 to 57,000 |
 
-With version 2 on a unit, an algorithm alone took 36,000 to 71,000 cycles (the 71,000 is probably `mist`), and with the filter and the space on 107,000 to 146,000: over what the pack declares. In version 3 the space runs at half the sample rate. On a unit version 3 took 30,000 to 68,000 cycles in a first session and, in a longer one, about 82,000 on average for most of the time and 99,000 at most, with single blocks up to 117,000; it was not switched off. Which algorithm and whether the filter and the space were on was not logged. So it runs at about what the pack declares, and its heaviest settings go over it: if the sound clicks or drops out, switch the space off. The line to look for in the unit's log is `effect: 'graan' this period:`. With room to spare, `GRAAN_VOICES` in `src/graan.h` can go up and `mist` gets fuller.
+With version 2 on a unit, an algorithm alone took 36,000 to 71,000 cycles (the 71,000 is probably `mist`), and with the filter and the space on 107,000 to 146,000: over what the pack declares. In version 3 the space runs at half the sample rate; it took about 82,000 on average over a long session and 99,000 at most, with single blocks up to 117,000.
+
+Version 5 has the multiply written out for the Blackfin's own 16-bit multiplier (`src/vp.h`; the compiler makes two 32-bit multiplies of it), checked on the unit itself against the old form, and a space whose lines lie in one ring and whose block is done in two short passes. On a unit it took 63,000 to 75,000 cycles on average, with single blocks up to 90,000 and once 100,000; it was not switched off. Which algorithm and whether the filter and the space were on was not logged. So it runs inside what the pack declares, and a single block of its heaviest settings goes a little over. The line to look for in the unit's log is `effect: 'graan' this period:`. With room to spare, `GRAAN_VOICES` in `src/graan.h` can go up and `mist` gets fuller.
 
 Nothing switches at once: another algorithm or variation fades the engine out, changes it, and fades it in; the filter and the space fade in and out. `python tests/clicks.py` measures the sharpest bend in the output around each change against what the algorithm makes by itself: picking another algorithm, the filter and the mix all come out at about 1. Switching the space reads 2 to 10. That is probably the reverb's own texture arriving (it is drawn out from half the sample rate) rather than a jump, but it has not been checked by ear.
 
@@ -128,7 +132,7 @@ python tests/run.py --render luisteren   # and a WAV of every algorithm and vari
 python tests/clicks.py                   # a hunt for clicks at every switch
 ```
 
-The test calls the same sources the way the base does, block by block. It checks every algorithm and variation (silence in gives silence out, a mix of 0 leaves the sound alone, a loud signal with the knobs in every corner and at three tempos wraps nothing, music in gives something back), the filter and the space with every setting moving, and the page: clicks and turns, settings kept, read back, and replaced when another sound is loaded. Nothing may write outside its working memory and no arithmetic may overflow. It needs clang++ (LLVM).
+The test calls the same sources the way the base does, block by block. It checks every algorithm and variation (silence in gives silence out, a mix of 0 leaves the sound alone, a loud signal with the knobs in every corner and at three tempos wraps nothing, music in gives something back, no factor leaves the range the unit's multiply takes), the filter and the space with every setting moving, and the page: clicks and turns, settings kept, read back, and replaced when another sound is loaded. Nothing may write outside its working memory and no arithmetic may overflow. It needs clang++ (LLVM).
 
 ## What is where
 

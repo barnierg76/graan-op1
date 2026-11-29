@@ -29,9 +29,29 @@ static inline s32 vp_max(s32 a, s32 b) { return a > b ? a : b; }
 static inline s32 vp_min(s32 a, s32 b) { return a < b ? a : b; }
 
 // x maal c / 32768, c van -32768 tot 32767: twee vermenigvuldigingen van 16 bits, niets loopt over.
+//
+// On the unit this is written out for the Blackfin's own 16-bit multiplier (one cycle each): the upper half of x,
+// signed, times c, and the lower half, unsigned, times c (the mixed form). The compiler, left to itself, makes two
+// multiplies of 32 bits of it and passes the sum through its address registers. Both forms give the same bits for
+// every c from -32768 to 32767; the PC test stops on a c outside that.
+#if defined(__bfin__) && !defined(VP_MQ15_PLAIN)
 static inline s32 vp_mq15(s32 x, s32 c) {
+    s32 top, low;
+    __asm__("%0 = %d2 * %h3 (IS); %1 = %h3 * %h2 (IS,M); %1 >>>= 15; %0 <<= 1; %0 = %0 + %1;"
+            : "=&d"(top), "=&W"(low) : "d"(x), "d"(c));
+    return top;
+}
+#else
+#if defined(OP1F_HOST)
+extern "C" void abort(void);
+#endif
+static inline s32 vp_mq15(s32 x, s32 c) {
+#if defined(OP1F_HOST)
+    if (c < -32768 || c > 32767) abort();
+#endif
     return (s32)((u32)((x >> 16) * c) << 1) + (((s32)(x & 0xffff) * c) >> 15);
 }
+#endif
 
 // x maal g / 65536, g van 0 tot 65536.
 static inline s32 vp_mu16(s32 x, u32 g) {
@@ -49,15 +69,12 @@ static inline s32 vp_out(s32 x) { return (s32)((u32)vp_sat27(x) << 4); }
 // droog + (nat - droog) x mix, begrensd, terug naar Q31. mix in Q15.
 static inline s32 vp_mixed(s32 dry, s32 wet, s32 mix) { return mix >= 32767 ? vp_out(wet) : vp_out(dry + vp_mq15(vp_sat27(wet) - dry, mix)); }
 
-// tanh in Q27. Boven 4.0 is het 1 (tanh(4) = 0.9993).
+// tanh in Q27. Boven 4.0 is het 1 (tanh(4) = 0.9993). The table holds both signs, from -4 to 4.
 static inline s32 vp_tanh(s32 x) {
-    u32 sign = 0u - ((u32)x >> 31);
-    u32 m = ((u32)x ^ sign) - sign;
-    if (m > (u32)(4 * VP_ONE - 1)) m = (u32)(4 * VP_ONE - 1);
-    u32 i = m >> 21;
-    s32 a = VP_TANH[i];
-    s32 y = a + (((VP_TANH[i + 1] - a) * (s32)((m >> 12) & 511u)) >> 9);
-    return (s32)(((u32)y ^ sign) - sign);
+    u32 m = (u32)(vp_clamp(x, -4 * VP_ONE, 4 * VP_ONE - 1) + 4 * VP_ONE);       // 0 to 2^30 - 1
+    const int* t = VP_TANH + (m >> 21);
+    s32 a = t[0];
+    return a + (((t[1] - a) * (s32)((m >> 12) & 511u)) >> 9);
 }
 
 // sin in Q27 van een fase waarvan 2^32 een hele omloop is.
@@ -206,8 +223,9 @@ static inline void vp_line_write(s32* buf, u32 mask, VpLine* line, s32 v) {
 static inline s32 vp_line_read(const s32* buf, u32 mask, const VpLine* line, u32 d_q12) {
     u32 di = d_q12 >> 12;
     if (di + 2u > line->filled) return 0;
-    u32 i = line->w - 1u - di;
-    s32 a = buf[i & mask], b = buf[(i - 1u) & mask];
+    u32 j = (line->w - 2u - di) & mask;                   // the older of the two; the newer lies behind it but at the line's end
+    const s32* p = buf + j;
+    s32 b = p[0], a = j != mask ? p[1] : buf[0];
     return a + vp_mq15(b - a, (s32)((d_q12 & 0xfffu) << 3));
 }
 // Hetzelfde, met de vierpunts-Hermite van de plug-ins: voor een lijn die het hele geluid draagt (vibrato, band),
@@ -215,9 +233,15 @@ static inline s32 vp_line_read(const s32* buf, u32 mask, const VpLine* line, u32
 static inline s32 vp_line_read_h(const s32* buf, u32 mask, const VpLine* line, u32 d_q12) {
     u32 di = d_q12 >> 12;
     if (di + 3u > line->filled) return 0;
-    u32 i = line->w - 1u - di;
-    s32 x0 = buf[i & mask], x1 = buf[(i - 1u) & mask], x2 = buf[(i - 2u) & mask];
-    s32 xm1 = di ? buf[(i + 1u) & mask] : x0;
+    u32 i = line->w - 1u - di, j = (i - 2u) & mask;
+    s32 x0, x1, x2, xm1;
+    if (di && j + 3u <= mask) {                           // the four lie side by side: one place worked out, four reads
+        const s32* p = buf + j;
+        x2 = p[0]; x1 = p[1]; x0 = p[2]; xm1 = p[3];
+    } else {                                              // across the line's end, or at its newest frame
+        x0 = buf[i & mask]; x1 = buf[(i - 1u) & mask]; x2 = buf[j];
+        xm1 = di ? buf[(i + 1u) & mask] : x0;
+    }
     s32 t = (s32)((d_q12 & 0xfffu) << 3);
     s32 c = (x1 - xm1) >> 1;
     s32 w = x0 - x1;

@@ -24,7 +24,7 @@ op1f_card_graan_level:
 .global op1f_card_graan
 .type op1f_card_graan, STT_OBJECT
 op1f_card_graan:
-    .long 0x44524143, 64, 10, 4
+    .long 0x44524143, 64, 10, 5
     .ascii "graan"
     .fill 11, 1, 0
     .long graan_frame

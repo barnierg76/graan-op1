@@ -249,7 +249,7 @@ static void pluck(Graan* s, s32 density, s32 contour, u32 variation) {
         if (at >= (u32)PENDING) return;
         Pending* p = &s->pending[at];
         p->delay = (s32)part(spread, GR_PLUCK_AT[(hits - 2u) * 12u + i]);
-        p->gain = 14746 + vp_mq15(18022, (s32)(i * ONE_OVER[hits - 1u]));        // een crescendo van 0.45 naar 1
+        p->gain = 14746 + vp_mq15(18022, vp_min((s32)(i * ONE_OVER[hits - 1u]), 32767));        // een crescendo van 0.45 naar 1
         p->pitch = 0;
         p->reverse = 0;
         if (variation == 1) p->pitch = (i & 1u) ? 12 : 0;               // B: octaafglans

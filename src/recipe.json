@@ -1,7 +1,7 @@
 {
   "about": "Graan for the OP-1 Field: BARNIR's granular micro-looper as one effect in the unit's own lists of effects (open-field, levels 7, 8 and 10). One of eleven algorithms in one of four variations, with a low-pass filter and a plate reverb behind it, in time with the unit's tempo. The four knobs are density, contour, linger and mix; the knobs' clicks pick the algorithm and its variation and switch the filter and the space, and shift and a turn sets the time, the filter and the space. It changes no place of the firmware and needs the base. build.py builds it.",
   "name": "graan",
-  "version": 4,
+  "version": 5,
   "interface": 1,
   "build": "barnir_graan",
   "sources": [

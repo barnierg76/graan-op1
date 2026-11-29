@@ -63,15 +63,18 @@ HEAD = "// Gemaakt door tools/gen_tables.py; niet met de hand wijzigen.\n"
 
 def shared():
     parts = [HEAD, "#ifndef VP_TABLES_H", "#define VP_TABLES_H", ""]
-    parts.append("// tanh(i / 64) in Q27, i van 0 tot 257: het bereik 0 tot 4, lineair geinterpoleerd.")
-    parts.append(table("VP_TANH", [round(math.tanh(i / 64.0) * ONE) for i in range(258)]))
+    parts.append("// tanh((i - 256) / 64) in Q27, i from 0 to 513: the range -4 to 4, read with linear interpolation. Both signs")
+    parts.append("// are in the table, so that a lookup needs no sign taken off and put back.")
+    parts.append(table("VP_TANH", [round(math.tanh((i - 256) / 64.0) * ONE) for i in range(514)]))
     parts.append("// sin(2 pi i / 256) in Q27, i van 0 tot 256.")
     parts.append(table("VP_SIN", [round(math.sin(2.0 * math.pi * i / 256.0) * ONE) for i in range(257)]))
     parts.append("// Eenpolig laagdoorlaat: 1 - exp(-2 pi f / sr) in Q15 op het frequentieraster f(i) = 20 Hz x 1000^(i / 128).")
     parts.append(table("VP_LPC", [lpc(freq_of(i)) for i in range(GRID + 2)]))
     parts.append("// State-variable filter: tan(pi f / sr) in Q20 op hetzelfde raster.")
     parts.append(table("VP_TANG", [tang(freq_of(i)) for i in range(GRID + 2)]))
-    # The plate reverb (vp_plate.h): line lengths at 44.1 kHz, each in a power-of-two buffer, one write index for all.
+    # The plate reverb (vp_plate.h): line lengths at 44.1 kHz. All lines lie in one ring behind one write index: line k
+    # writes at (w + AT_k) and reads `back` frames ago at (w + AT_k - back), and the ATs lie far enough apart that no
+    # line writes over what the line beside it still has to read.
     plate_sr = SR / 2.0                                    # the tank runs at half the sample rate
     scale = plate_sr / 29761.0
 
@@ -93,10 +96,12 @@ def shared():
     L = dict(lens)
     c, at = [], 0
     for name, n in lens:
-        size = 64 if name.startswith("AP1") else pow2(n)      # the modulated allpass only ever reads just behind its write place
-        c += [("VP_PL_%s" % name, n), ("VP_PL_%s_AT" % name, at), ("VP_PL_%s_MASK" % name, size - 1)]
-        at += size
-    c.append(("VP_PL_WORDS", at))
+        room = 64 if name.startswith("AP1") else n            # the modulated allpass only ever reads just behind its write place
+        at += room + 2
+        c += [("VP_PL_%s" % name, n), ("VP_PL_%s_AT" % name, at)]
+    ring = 16384
+    assert at + 2 < ring, "the plate's lines do not fit its ring"
+    c += [("VP_PL_RING", ring), ("VP_PL_MASK", ring - 1), ("VP_PL_WORDS", 21888)]      # the room a place keeps for it, as before
     # An output tap: `norm` of the way along the line, as a delay behind the frame just written.
     taps = [("D1R_A", "D1R", 0.21, 2), ("D1R_B", "D1R", 0.66, 2), ("AP2R_A", "AP2R", 0.41, 1), ("D2R_A", "D2R", 0.27, 2),
             ("D1L_A", "D1L", 0.55, 2), ("AP2L_A", "AP2L", 0.16, 1), ("D2L_A", "D2L", 0.06, 2),
@@ -106,7 +111,7 @@ def shared():
         c.append(("VP_PL_T_%s" % name, L[line] - 1 - int(norm * (L[line] - less))))
     c += [("VP_PL_BAND_A", plate_lpc(9500.0)), ("VP_PL_MOD_INC", round(0.9 * 64.0 * 2.0 ** 32 / SR)),
           ("VP_PL_MOD_DEPTH", round(11.0 * 16.0 * plate_sr / SR))]     # 11 frames at the full rate, in sixteenths of a tank frame
-    parts.append("// The plate reverb: line lengths, where each line's buffer starts (in words), its mask, and the output taps.")
+    parts.append("// The plate reverb: line lengths, where each line writes in the ring (behind the shared write index), and the output taps.")
     parts.append(enum(c))
     parts.append("// The plate's damping: a one-pole from 7500 Hz (0) to 3800 Hz (100), Q15.")
     parts.append(table("VP_PL_DAMP", knob(lambda a: plate_lpc(7500.0 - 3700.0 * a))))
